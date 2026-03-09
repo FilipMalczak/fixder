@@ -1,0 +1,73 @@
+version: "3.8"
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_SUPERUSER:-fider_admin}
+      POSTGRES_PASSWORD: ${PG_SUPERPASS:-fider_admin_pass}
+      POSTGRES_DB: ${PG_DB:-fider}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+
+  smtp:
+    image: mailhog/mailhog
+    restart: unless-stopped
+    ports:
+      - "8025:8025"   # Web UI
+
+  fider:
+    image: getfider/fider:stable
+    restart: unless-stopped
+    depends_on:
+      - db
+      - redis
+    environment:
+      DATABASE_URL: "postgres://${PG_SUPERUSER:-fider_admin}:${PG_SUPERPASS:-fider_admin_pass}@db:5432/${PG_DB:-fider}?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
+      JWT_SECRET: "${JWT_SECRET:-a_very_long_jwt_secret_change_me}"
+      BASE_URL: "${FIDER_HOST:-http://localhost:3000}"
+      EMAIL_SMTP_HOST: smtp
+      EMAIL_SMTP_PORT: 1025
+      EMAIL_SMTP_USERNAME:
+      EMAIL_SMTP_PASSWORD:
+      EMAIL_SMTP_ENABLE_STARTTLS: "false"
+
+      EMAIL_NOREPLY: noreply@example.local
+    ports:
+      - "${FIDER_PORT:-3000}:3000"
+    volumes:
+      - fider-data:/var/lib/fider
+
+  postgraphile:
+    image: graphile/postgraphile:latest
+    restart: unless-stopped
+    depends_on:
+      - db
+
+    command: >
+      --connection "${FIDER_RO_CONN}"
+      --graphiql "/graphiql"
+      --enhance-graphiql
+      --host 0.0.0.0
+      --port 5000
+      --simple-collections both
+      --dynamic-json
+      --no-ignore-rbac
+      --export-schema-graphql /tmp/schema.graphql
+      --export-schema-json /tmp/schema.json
+
+    ports:
+      - "${POSTGRAPHILE_PORT:-5000}:5000"
+
+volumes:
+  db-data:
+  redis-data:
+  fider-data:
