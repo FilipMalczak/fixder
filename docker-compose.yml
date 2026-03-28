@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: ${PG_SUPERUSER:-fider_admin}
       POSTGRES_PASSWORD: ${PG_SUPERPASS:-fider_admin_pass}
       POSTGRES_DB: ${PG_DB:-fider}
+    ports:
+      - 5432:5432
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
